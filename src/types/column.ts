@@ -11,6 +11,8 @@ export interface ColumnItem {
   chapterCount: number;
   /** Last publish/update, unix seconds. */
   updatedAt: number;
+  /** Present on the home page's list of readable columns. */
+  latestChapter?: ChapterItem;
 }
 
 /** A chapter entry in a column's table of contents. */

@@ -13,6 +13,7 @@ export interface BackendColumnItem {
   tags?: string[];
   chapter_count: number;
   updated_at: number;
+  latest_chapter?: { slug: string; title: string; updated_at: number };
 }
 
 export interface BackendChapterItem {
@@ -39,6 +40,7 @@ export interface BackendChapterView {
 /* ------------------------------------------------------------------ */
 
 export function toColumnItem(b: BackendColumnItem): ColumnItem {
+  const latest = b.latest_chapter;
   return {
     id: b.id,
     slug: b.slug,
@@ -48,6 +50,11 @@ export function toColumnItem(b: BackendColumnItem): ColumnItem {
     tags: b.tags ?? [],
     chapterCount: b.chapter_count,
     updatedAt: b.updated_at,
+    latestChapter: latest && {
+      slug: latest.slug,
+      title: latest.title,
+      updatedAt: latest.updated_at,
+    },
   };
 }
 

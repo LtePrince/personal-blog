@@ -11,8 +11,7 @@ interface LatestPostsProps {
 }
 
 /**
- * "Latest Posts" section – the 5 newest entries across blog posts and
- * column chapters.
+ * "Latest Posts" shows up to 10 entries, one per post or column.
  *
  * When the array is empty (API down / loading) it renders skeletons.
  */

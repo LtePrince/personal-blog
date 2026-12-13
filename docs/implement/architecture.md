@@ -15,10 +15,12 @@ SSR 的本站 origin 和后端 origin 是不同配置项。正文中的 `/static
 
 ## 两条主要读取链路
 
-**首页混排。** `getLatestFeed` 并行请求最近 10 篇博客和第一页专栏（上限 100 栏），然后逐栏并行获取目录。`buildFeed` 把博客和各章映射为 `FeedItem`，按 `sortAt` 降序后截取 10 条。旧博客的排序时间依次回退到创建时间、文章日期、0；旧后端缺少章节时间时回退到专栏时间。首页和详情使用动态渲染，相关请求指定 `no-store`。[页面取数](../../src/app/home/page.tsx) · [混排实现](../../src/lib/feed.ts)
+**首页混排。** `getLatestFeed` 并行请求 `/api/blog/recent?limit=10` 和 `/api/columns?page_size=10&with_latest_chapter=true`。两路各自按时间倒序取前 10 项，无需逐栏请求目录。专栏列表路由透传查询参数，`toColumnItem` 将 `latest_chapter` 转成 `latestChapter`。应先部署支持该字段的后端，缺少最新章摘要的专栏会被跳过。[页面取数](../../src/app/home/page.tsx) · [专栏列表](../../src/app/api/columns/route.ts)
+
+`buildFeed` 每篇博客或每个专栏生成一条 `FeedItem`，按 `sortAt` 稳定降序排列后截取 10 条。同秒时博客优先，同类保留接口顺序。旧博客依次回退到创建时间、文章日期、0。专栏使用最新章的正文时间，缺少时间字段时回退到专栏时间。卡片以专栏 slug 为稳定键，主链接指向目录，最新章链接通过两个 slug 指向正文。首页和详情使用动态渲染，相关请求指定 `no-store`。[混排实现](../../src/lib/feed.ts) · [卡片类型](../../src/types/feed.ts)
 
 **章节阅读。** 动态路由用专栏和章节两个 slug 请求详情，适配出专栏摘要、完整目录、当前正文与相邻章节。`ColumnReader` 控制导航，普通文章与章节共用 `Markdown`。GFM 与数学语法由 remark 插件解析；rehype 依次生成标题锚点、清理 HTML、渲染 KaTeX。文内目录读取实际渲染的标题元素。普通博客详情另挂载 Giscus，按 pathname 区分讨论。[章节组件](../../src/components/column/ColumnReader.tsx) · [正文渲染](../../src/components/common/Markdown.tsx) · [评论组件](../../src/components/common/Comments.tsx)
 
 ## 验证与发布
 
-改排序时检查旧博客更新后的位置、仅更新 B 时 A 的位置、旧数据缺少时间字段的回退。改正文渲染时检查公式、代码、锚点及图片路径。可在仓库内执行 `npx tsc --noEmit --incremental false` 和 `npm run lint`。生产工作流由 `vX.Y.Z` 版本标签触发，执行依赖安装与 Next 构建，打包后切换发布目录并通过 PM2 启动。合入 `main` 后，按部署任务核对标签指向的提交和线上页面。[生产工作流](../../.github/workflows/main.yaml) · [功能设计](../design/features.md) · [视觉设计](../design/visual.md)
+改排序时检查旧博客的时间回退、同栏多章只占一位、更新早期章节后两个链接的目标、撤章回退和两路独立降级。改正文渲染时检查公式、代码、锚点及图片路径。可在仓库内执行 `npx tsc --noEmit --incremental false` 和 `npm run lint`。生产工作流由 `vX.Y.Z` 版本标签触发，执行依赖安装与 Next 构建，打包后切换发布目录并通过 PM2 启动。合入 `main` 后，按部署任务核对标签指向的提交和线上页面。[生产工作流](../../.github/workflows/main.yaml) · [功能设计](../design/features.md) · [视觉设计](../design/visual.md)

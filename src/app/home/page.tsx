@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import type { BlogPost } from "@/types/blog";
-import type { ColumnItem, ColumnDetail } from "@/types/column";
+import type { ColumnItem } from "@/types/column";
 import type { FeedItem } from "@/types/feed";
 import type { Moment } from "@/types/moment";
 import { apiFetch } from "@/lib/api";
@@ -21,30 +21,18 @@ export const dynamic = "force-dynamic";
 
 const LATEST_LIMIT = 10;
 
-/**
- * Build the latest feed: recent blog posts merged with every column chapter,
- * newest first. Each source degrades to empty when its API is unreachable, so
- * one being down still leaves the other on the page.
- */
+/** The first page of each independently sorted source covers the merged top N. */
 async function getLatestFeed(): Promise<FeedItem[]> {
   const [posts, columns] = await Promise.all([
     apiFetch<BlogPost[]>(`blog/recent?limit=${LATEST_LIMIT}`, { cache: "no-store" }),
-    apiFetch<ColumnItem[]>("columns?page_size=100", { cache: "no-store" }),
+    apiFetch<ColumnItem[]>(`columns?page_size=${LATEST_LIMIT}&with_latest_chapter=true`, {
+      cache: "no-store",
+    }),
   ]);
-
-  // The list endpoint carries chapter counts, not the chapters themselves, so
-  // each column needs its detail fetched to expand into per-chapter entries.
-  const details = await Promise.all(
-    (columns ?? []).map((c) =>
-      apiFetch<ColumnDetail>(`columns/${encodeURIComponent(c.slug)}`, {
-        cache: "no-store",
-      }),
-    ),
-  );
 
   return buildFeed(
     Array.isArray(posts) ? posts : [],
-    details.filter((d): d is ColumnDetail => d !== null),
+    Array.isArray(columns) ? columns : [],
     LATEST_LIMIT,
   );
 }

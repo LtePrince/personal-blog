@@ -1,8 +1,8 @@
-/** Builders that fold blog posts and column chapters into one feed. */
+/** Builders that fold blog posts and columns into one feed. */
 
 import type { BlogPost } from "@/types/blog";
 import { parseTags } from "@/types/blog";
-import type { ColumnDetail } from "@/types/column";
+import type { ColumnItem } from "@/types/column";
 import type { FeedItem } from "@/types/feed";
 import { fmtUnixDate } from "@/lib/columns";
 
@@ -29,27 +29,38 @@ export function postToFeedItem(post: BlogPost): FeedItem {
   };
 }
 
-export function columnToFeedItems(col: ColumnDetail): FeedItem[] {
-  return col.chapters.map((ch) => ({
-    key: `chapter-${col.slug}-${ch.slug}`,
-    kind: "chapter" as const,
-    href: `/column/${encodeURIComponent(col.slug)}/${encodeURIComponent(ch.slug)}`,
-    title: ch.title,
+function columnToFeedItem(col: ColumnItem): FeedItem | null {
+  const latest = col.latestChapter;
+  if (!latest) return null;
+
+  const href = `/column/${encodeURIComponent(col.slug)}`;
+  const sortAt = latest.updatedAt ?? col.updatedAt;
+  return {
+    key: `column-${col.slug}`,
+    kind: "column",
+    href,
+    title: col.title,
     summary: col.summary,
-    date: fmtUnixDate(ch.updatedAt ?? col.updatedAt),
-    sortAt: ch.updatedAt ?? col.updatedAt,
+    date: fmtUnixDate(sortAt),
+    sortAt,
     tags: col.tags,
-    columnTitle: col.title,
-  }));
+    latestChapter: {
+      title: latest.title,
+      href: `${href}/${encodeURIComponent(latest.slug)}`,
+    },
+  };
 }
 
-/** Merge posts and chapters into one newest-first feed. */
+/** Stable sorting preserves each API's tie order, with posts first on ties. */
 export function buildFeed(
   posts: BlogPost[],
-  columns: ColumnDetail[],
+  columns: ColumnItem[],
   limit: number,
 ): FeedItem[] {
-  return [...posts.map(postToFeedItem), ...columns.flatMap(columnToFeedItems)]
-    .sort((a, b) => b.sortAt - a.sortAt)
-    .slice(0, limit);
+  const items = posts.map(postToFeedItem);
+  for (const column of columns) {
+    const item = columnToFeedItem(column);
+    if (item) items.push(item);
+  }
+  return items.sort((a, b) => b.sortAt - a.sortAt).slice(0, limit);
 }
