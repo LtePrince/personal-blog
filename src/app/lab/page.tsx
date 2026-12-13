@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { ServerStats, Project } from "@/types/lab";
+import type { Project } from "@/types/lab";
 import Navbar from "@/components/layout/Navbar";
 import ServerStatus from "@/components/lab/ServerStatus";
 import ProjectGrid from "@/components/lab/ProjectGrid";

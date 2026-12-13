@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
 interface TocHeading {
@@ -26,54 +26,40 @@ export default function TableOfContents({
   const [headings, setHeadings] = useState<TocHeading[]>([]);
   const [activeId, setActiveId] = useState<string>("");
 
-  /* ---- 1. Read headings from the DOM after mount ---- */
   useEffect(() => {
-    const container = document.querySelector(contentSelector);
-    if (!container) return;
+    let elements: HTMLElement[] = [];
 
-    const els = container.querySelectorAll("h2, h3, h4");
-    const items: TocHeading[] = [];
-    els.forEach((el) => {
-      if (el.id && el.textContent) {
-        items.push({
-          id: el.id,
-          text: el.textContent.trim(),
-          level: Number(el.tagName[1]),
-        });
+    const updateActiveHeading = () => {
+      let current = elements[0].id;
+      for (const el of elements) {
+        // Measure from the viewport even when the article has a positioned parent.
+        if (el.getBoundingClientRect().top <= 120) current = el.id;
       }
-    });
-    setHeadings(items);
+      setActiveId(current);
+    };
 
-    // Set initial active to first heading
-    if (items.length > 0) setActiveId(items[0].id);
+    // Read the rendered Markdown and the initial scroll position in the same frame.
+    const frame = requestAnimationFrame(() => {
+      const container = document.querySelector(contentSelector);
+      elements = Array.from(container?.querySelectorAll<HTMLElement>("h2, h3, h4") ?? [])
+        .filter((el) => el.id && el.textContent);
+      setHeadings(elements.map((el) => ({
+        id: el.id,
+        text: el.textContent?.trim() ?? "",
+        level: Number(el.tagName[1]),
+      })));
+
+      if (elements.length < 2) return;
+      updateActiveHeading();
+      window.addEventListener("scroll", updateActiveHeading, { passive: true });
+    });
+
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", updateActiveHeading);
+    };
   }, [contentSelector]);
 
-  /* ---- 2. Scroll-based active heading tracking ---- */
-  const handleScroll = useCallback(() => {
-    if (headings.length === 0) return;
-
-    // Find the last heading that has scrolled past the top offset (96px for navbar)
-    const scrollY = window.scrollY + 120;
-    let current = headings[0]?.id ?? "";
-
-    for (const h of headings) {
-      const el = document.getElementById(h.id);
-      if (el && el.offsetTop <= scrollY) {
-        current = h.id;
-      }
-    }
-
-    setActiveId(current);
-  }, [headings]);
-
-  useEffect(() => {
-    if (headings.length === 0) return;
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    handleScroll(); // run once
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, [headings, handleScroll]);
-
-  /* ---- 3. Render ---- */
   if (headings.length < 2) return null;
 
   const handleClick = (id: string) => {
